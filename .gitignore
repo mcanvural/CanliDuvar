@@ -1,0 +1,35 @@
+# Derleme çıktıları
+bin/
+obj/
+/app/
+/dist/
+*.user
+.vs/
+
+# Kişisel dosyalar: ayarlar ve günlükler (günlükte pencere başlıkları bulunur)
+/settings.json
+/logs/
+
+# Wallpapers: varsayılan olarak HİÇBİR ŞEY eklenmez, böylece kişisel/telifli
+# videolar yanlışlıkla paylaşılmaz. Sadece projeyle gelenler aşağıda sayılır.
+# Yeni bir hazır duvar kâğıdı eklersen tools/paket.ps1 içindeki listeye de ekle.
+/Wallpapers/*
+!/Wallpapers/_lib/
+!/Wallpapers/akiskan/
+!/Wallpapers/atesbocekleri/
+!/Wallpapers/aurora/
+!/Wallpapers/lavlambasi/
+!/Wallpapers/muzik/
+!/Wallpapers/nebula/
+!/Wallpapers/saat/
+!/Wallpapers/synthwave/
+!/Wallpapers/.previews/
+/Wallpapers/.previews/*
+!/Wallpapers/.previews/akiskan.jpg
+!/Wallpapers/.previews/atesbocekleri.jpg
+!/Wallpapers/.previews/aurora.jpg
+!/Wallpapers/.previews/lavlambasi.jpg
+!/Wallpapers/.previews/muzik.jpg
+!/Wallpapers/.previews/nebula.jpg
+!/Wallpapers/.previews/saat.jpg
+!/Wallpapers/.previews/synthwave.jpg

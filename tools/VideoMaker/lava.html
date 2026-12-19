@@ -1,0 +1,87 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;object-fit:contain;display:block}</style>
+</head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+const T = parseFloat(new URLSearchParams(location.search).get('s') || '20');
+const post = o => window.chrome.webview.postMessage(o);
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: false });
+const fs = `#version 300 es
+precision highp float;
+uniform vec2 R; uniform float P; out vec4 o;
+const float TAU = 6.2831853;
+vec2 ball(int i, out float r){
+  float fi = float(i);
+  float ph = fract(fi*0.618034);
+  float k = 1.0 + mod(fi, 2.0);
+  float cx = -0.78 + fi*0.26 + 0.06*sin(TAU*(P + ph*1.7));
+  float cy = 0.42*sin(TAU*(k*P + ph));
+  r = 0.085 + 0.055*fract(fi*0.37 + 0.2);
+  return vec2(cx, cy);
+}
+void main(){
+  vec2 p = (gl_FragCoord.xy - 0.5*R)/R.y;
+  float f = 0.0; float wy = 0.0;
+  for (int i = 0; i < 7; i++){
+    float r; vec2 c = ball(i, r);
+    vec2 d = p - c;
+    float v = r*r/dot(d, d);
+    f += v; wy += v*c.y;
+  }
+  // tabandaki ve tepedeki lav havuzları
+  f += 0.035/max(0.02, p.y + 0.56) + 0.03/max(0.02, 0.56 - p.y);
+  vec3 bg = mix(vec3(0.10, 0.02, 0.16), vec3(0.02, 0.01, 0.06), gl_FragCoord.y/R.y);
+  bg += vec3(0.9, 0.2, 0.35)*0.10*min(f, 3.0);
+  float m = smoothstep(0.96, 1.04, f);
+  float h = clamp(p.y*0.9 + 0.5, 0.0, 1.0);
+  vec3 lava = mix(vec3(1.0, 0.45, 0.10), vec3(1.0, 0.18, 0.45), h);
+  lava = mix(lava, vec3(1.0, 0.85, 0.45), smoothstep(1.4, 4.0, f)*0.6);
+  float rim = smoothstep(1.0, 1.08, f) - smoothstep(1.08, 1.4, f);
+  lava += rim*0.25;
+  vec3 col = mix(bg, lava, m);
+  vec2 q = gl_FragCoord.xy/R;
+  col *= 1.0 - 0.35*length(q - 0.5);
+  o = vec4(col, 1.0);
+}`;
+const vs = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+function sh(t, s){ const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x);
+  if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) post({type:'log', msg: gl.getShaderInfoLog(x)}); return x; }
+const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr); gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.viewport(0, 0, 1920, 1080);
+const uR = gl.getUniformLocation(pr, 'R'), uP = gl.getUniformLocation(pr, 'P');
+gl.uniform2f(uR, 1920, 1080);
+
+const types = [['video/mp4;codecs=avc1.640028', '.mp4'], ['video/mp4', '.mp4'], ['video/webm;codecs=vp9', '.webm'], ['video/webm', '.webm']];
+const pick = types.find(t => MediaRecorder.isTypeSupported(t[0]));
+post({ type: 'start', mime: pick[0], ext: pick[1] });
+const stream = canvas.captureStream(30);
+const rec = new MediaRecorder(stream, { mimeType: pick[0], videoBitsPerSecond: 12000000 });
+let busy = 0, stopped = false;
+rec.ondataavailable = e => {
+  if (!e.data.size) return;
+  busy++;
+  const fr = new FileReader();
+  fr.onload = () => { post({ type: 'chunk', data: fr.result }); busy--; if (stopped && !busy) post({ type: 'done' }); };
+  fr.readAsDataURL(e.data);
+};
+rec.onstop = () => { stopped = true; if (!busy) setTimeout(() => { if (!busy) post({ type: 'done' }); }, 500); };
+
+let t0 = 0;
+function frame(now){
+  if (!t0) { t0 = now; rec.start(1000); }
+  const t = (now - t0)/1000;
+  gl.uniform1f(uP, (t % T)/T);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (t >= T) { rec.stop(); return; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>

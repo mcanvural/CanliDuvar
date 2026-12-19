@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Canlı Duvar – shader</title>
+<style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }</style>
+</head>
+<body>
+<!-- Shadertoy biçimindeki (mainImage) .glsl / .frag dosyalarını çalıştırır -->
+<script src="https://wallpapers.local/_lib/shader.js"></script>
+<script>
+  var src = new URLSearchParams(location.search).get('src');
+  fetch(src).then(function (r) { return r.text(); }).then(function (code) {
+    CD.run(code);
+  }).catch(function (e) {
+    if (window.__cd) window.__cd.post({ type: 'error', msg: 'shader yüklenemedi: ' + e });
+  });
+</script>
+</body>
+</html>

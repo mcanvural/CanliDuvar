@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Canlı Duvar</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <img src="https://app.local/ui/logo.svg" alt="">
+      <div>
+        <div class="brand-name">Canlı Duvar</div>
+        <div class="brand-sub">canlı duvar kâğıdı</div>
+      </div>
+    </div>
+    <nav>
+      <button class="nav active" data-page="library">
+        <svg viewBox="0 0 24 24"><path d="M4 5h7v6H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 13h7v6H4z"/></svg>Kütüphane
+      </button>
+      <button class="nav" data-page="settings">
+        <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.4-2.5.1-1-.1-1 2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11l-.1 1 .1 1-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4z"/></svg>Ayarlar
+      </button>
+      <button class="nav" data-page="about">
+        <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>Hakkında
+      </button>
+    </nav>
+    <div class="side-bottom">
+      <div class="now">
+        <div class="now-label">Şu an</div>
+        <div class="now-title" id="nowTitle">—</div>
+      </div>
+      <div class="status" id="status"><span class="dot"></span><span id="statusText">Bağlanıyor…</span></div>
+      <div class="play-row">
+        <button class="play" id="playBtn"></button>
+        <button class="next" id="nextBtn" title="Sonraki duvar kâğıdı"><svg viewBox="0 0 24 24"><path d="M6 6l8.5 6L6 18zM16 6h2v12h-2z"/></svg></button>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- KÜTÜPHANE -->
+    <section class="page active" id="page-library">
+      <header class="top">
+        <div>
+          <h1>Kütüphane</h1>
+          <p class="muted" id="libCount"></p>
+        </div>
+        <div class="top-actions">
+          <div class="search">
+            <svg viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 3.9 10.6l4.7 4.7 1.4-1.4-4.7-4.7A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>
+            <input id="search" placeholder="Ara…" autocomplete="off">
+          </div>
+          <button class="btn primary" id="addBtn">
+            <svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>Ekle
+          </button>
+        </div>
+      </header>
+      <div class="chips" id="chips">
+        <button class="chip active" data-kind="all">Tümü</button>
+        <button class="chip" data-kind="video">Video</button>
+        <button class="chip" data-kind="shader">Shader</button>
+        <button class="chip" data-kind="web">Web</button>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" hidden>
+        <div class="empty-icon">⬇</div>
+        <h2>Burada henüz bir şey yok</h2>
+        <p class="muted">Video, HTML ya da shader dosyasını bu pencereye sürükleyip bırak.</p>
+      </div>
+    </section>
+
+    <!-- AYARLAR -->
+    <section class="page" id="page-settings">
+      <header class="top"><div><h1>Ayarlar</h1><p class="muted">Değişiklikler hemen uygulanır.</p></div></header>
+
+      <div class="card">
+        <h3>Duvar kâğıdı değiştirme</h3>
+        <div class="row">
+          <div><div class="row-title">Mod</div><div class="row-sub">Sabit: seçtiğin kalır. Döngü: belli aralıklarla değişir. Gece/Gündüz: saate göre değişir.</div></div>
+          <div class="seg" data-set="mode">
+            <button data-v="single">Sabit</button><button data-v="rotate">Döngü</button><button data-v="daynight">Gece/Gündüz</button>
+          </div>
+        </div>
+        <div class="row mode-rotate">
+          <div><div class="row-title">Değiştirme aralığı</div><div class="row-sub" id="nextChange">Döngü listesi boşsa bütün duvar kâğıtları kullanılır. Kartlardaki ⋯ menüsünden listeye ekleyebilirsin.</div></div>
+          <div class="seg" data-set="rotateMinutes">
+            <button data-v="5">5 dk</button><button data-v="15">15 dk</button><button data-v="30">30 dk</button><button data-v="60">1 sa</button><button data-v="180">3 sa</button>
+          </div>
+        </div>
+        <label class="row mode-rotate">
+          <div><div class="row-title">Karışık sıra</div><div class="row-sub">Sırayla yerine rastgele seçer.</div></div>
+          <input type="checkbox" class="toggle" data-set="rotateShuffle">
+        </label>
+        <div class="row mode-daynight">
+          <div><div class="row-title">☀ Gündüz</div><div class="row-sub">Başlangıç saati ve duvar kâğıdı</div></div>
+          <div class="btns"><input type="time" class="time" data-time="dayStart"><select class="select" data-pick="dayId"></select></div>
+        </div>
+        <div class="row mode-daynight">
+          <div><div class="row-title">☾ Gece</div><div class="row-sub">Başlangıç saati ve duvar kâğıdı</div></div>
+          <div class="btns"><input type="time" class="time" data-time="nightStart"><select class="select" data-pick="nightId"></select></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Otomatik duraklatma</h3>
+        <p class="muted small">Duvar kâğıdı durduğunda işlemci ve ekran kartı neredeyse hiç kullanılmaz.</p>
+        <label class="row">
+          <div><div class="row-title">Oyundayken</div><div class="row-sub">Oyun ya da tam ekran uygulama öndeyken durur, alt-tab yapınca devam eder.</div></div>
+          <input type="checkbox" class="toggle" data-set="pauseOnFullscreen">
+        </label>
+        <label class="row">
+          <div><div class="row-title">Bir pencere masaüstünü kapatınca</div><div class="row-sub">Tam boyut bir pencere ya da arkada açık kalan oyun masaüstünü tamamen kapatıyorsa durur (zaten görünmez).</div></div>
+          <input type="checkbox" class="toggle" data-set="pauseOnMaximized">
+        </label>
+        <label class="row">
+          <div><div class="row-title">Pille çalışırken</div><div class="row-sub">Dizüstü bilgisayarlarda pili korur.</div></div>
+          <input type="checkbox" class="toggle" data-set="pauseOnBattery">
+        </label>
+        <div class="row">
+          <div><div class="row-title">Bilgisayar boştayken</div><div class="row-sub">Klavye ve fareye bu kadar süre dokunulmazsa durur.</div></div>
+          <div class="seg" data-set="idlePauseMinutes">
+            <button data-v="0">Kapalı</button><button data-v="5">5 dk</button><button data-v="10">10 dk</button><button data-v="30">30 dk</button>
+          </div>
+        </div>
+        <p class="muted small note">Kilit ekranında ve monitör kapalıyken her zaman durur.</p>
+      </div>
+
+      <div class="card">
+        <h3>Performans</h3>
+        <div class="row">
+          <div><div class="row-title">FPS sınırı</div><div class="row-sub">Animasyonlu duvar kâğıtları için. 30 çoğu zaman yeterince akıcıdır.</div></div>
+          <div class="seg" data-set="fpsLimit">
+            <button data-v="15">15</button><button data-v="24">24</button><button data-v="30">30</button><button data-v="60">60</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><div class="row-title">Kalite</div><div class="row-sub">Shader'ların çizildiği çözünürlük. Düşük en hafifidir.</div></div>
+          <div class="seg" data-set="quality">
+            <button data-v="dusuk">Düşük</button><button data-v="orta">Orta</button><button data-v="yuksek">Yüksek</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Görünüm</h3>
+        <div class="row">
+          <div><div class="row-title">Karartma</div><div class="row-sub">Duvar kâğıdını koyulaştırır, masaüstü ikonları daha rahat okunur.</div></div>
+          <div class="range"><input type="range" min="0" max="80" step="5" id="dim"><span id="dimVal"></span></div>
+        </div>
+        <div class="row">
+          <div><div class="row-title">Hız</div><div class="row-sub">Animasyon ve video hızı.</div></div>
+          <div class="seg" data-set="speed">
+            <button data-v="0.5">0.5×</button><button data-v="0.75">0.75×</button><button data-v="1">1×</button><button data-v="1.5">1.5×</button><button data-v="2">2×</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Video</h3>
+        <div class="row">
+          <div><div class="row-title">Yerleşim</div><div class="row-sub">Video ekran oranına uymuyorsa ne yapılsın.</div></div>
+          <div class="seg" data-set="videoFit">
+            <button data-v="cover">Kapla</button><button data-v="contain">Sığdır</button><button data-v="fill">Uzat</button>
+          </div>
+        </div>
+        <label class="row">
+          <div><div class="row-title">Video sesi</div><div class="row-sub">Kapalıyken videolar sessiz oynar.</div></div>
+          <input type="checkbox" class="toggle" data-set="videoAudio">
+        </label>
+        <div class="row" id="volRow">
+          <div><div class="row-title">Ses seviyesi</div></div>
+          <div class="range"><input type="range" min="0" max="100" step="1" id="volume"><span id="volVal"></span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Genel</h3>
+        <label class="row">
+          <div><div class="row-title">Windows açılışında başlat</div><div class="row-sub">Bilgisayar açılınca sessizce tepside başlar.</div></div>
+          <input type="checkbox" class="toggle" data-set="startup">
+        </label>
+        <label class="row">
+          <div><div class="row-title">Kısayol tuşu</div><div class="row-sub"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd> ile her yerden duraklat / devam ettir.</div></div>
+          <input type="checkbox" class="toggle" data-set="hotkey">
+        </label>
+        <div class="row">
+          <div><div class="row-title">Klasörler</div><div class="row-sub" id="rootPath"></div></div>
+          <div class="btns">
+            <button class="btn" data-cmd="openFolder">Duvar kâğıtları</button>
+            <button class="btn" data-cmd="openLog">Günlük</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HAKKINDA -->
+    <section class="page" id="page-about">
+      <header class="top"><div><h1>Hakkında</h1></div></header>
+      <div class="card about">
+        <img src="https://app.local/ui/logo.svg" alt="">
+        <div>
+          <h2>Canlı Duvar <span class="ver" id="ver"></span></h2>
+          <p>Windows için ücretsiz, hafif canlı duvar kâğıdı. Video, web sayfası ve shader duvar kâğıtlarını masaüstü
+            ikonlarının arkasında oynatır.</p>
+          <ul class="facts">
+            <li><b>Oyun dostu:</b> Oyundayken kendini dondurur, işlemci ve ekran kartını boşaltır.</li>
+            <li><b>Güvenli:</b> Kernel sürücüsü, hook ya da başka programlara enjeksiyon yok. Sadece standart Windows pencere işlevleri.</li>
+            <li><b>Hafif:</b> Düşük öncelikte çalışır, FPS sınırı ve çözünürlük ölçekleme ile GPU yükü düşük tutulur.</li>
+            <li><b>Müzik:</b> “Müzik Dalgası” gibi duvar kâğıtları bilgisayarda çalan sese tepki verir (sadece o duvar kâğıdı açıkken dinlenir).</li>
+          </ul>
+          <p class="muted small">İpucu: Tepsi ikonuna sol tık bu pencereyi, sağ tık hızlı menüyü açar. Bir videoyu masaüstündeki
+            Canlı Duvar kısayolunun üstüne bırakarak da ekleyebilirsin.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-box">
+    <svg viewBox="0 0 24 24"><path d="M11 4h2v9.2l3.6-3.6L18 11l-6 6-6-6 1.4-1.4 3.6 3.6zM5 19h14v2H5z"/></svg>
+    <div>Bırak, ekleyelim</div>
+    <div class="muted small">mp4 · webm · mov · html · glsl · klasör</div>
+  </div>
+</div>
+
+<div class="menu" id="cardMenu" hidden>
+  <button data-act="apply">Uygula</button>
+  <button data-act="rotate" id="menuRotate">Döngü listesine ekle</button>
+  <button data-act="reveal">Klasörde göster</button>
+  <button data-act="delete" class="danger">Sil</button>
+</div>
+
+<div class="modal-bg" id="modal" hidden>
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <p class="muted" id="modalText"></p>
+    <div class="modal-actions">
+      <button class="btn" id="modalNo">Vazgeç</button>
+      <button class="btn danger" id="modalYes">Sil</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="ui.js"></script>
+</body>
+</html>

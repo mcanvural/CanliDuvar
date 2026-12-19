@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Retro Gün Batımı</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#120522}</style>
+</head>
+<body>
+<script id="frag" type="x-shader/x-fragment">
+// Retro gün batımı: çizgili güneş, dağlar ve kayan ızgara
+float hash(vec2 p){ p = fract(p*vec2(233.34, 851.73)); p += dot(p, p+23.45); return fract(p.x*p.y); }
+float noise1(float x){ float i = floor(x), f = fract(x); float u = f*f*(3.0-2.0*f);
+  return mix(hash(vec2(i, 1.7)), hash(vec2(i+1.0, 1.7)), u); }
+
+void mainImage(out vec4 o, in vec2 fc){
+  vec2 r = iResolution.xy;
+  vec2 uv = (fc - 0.5*r)/r.y;
+  float t = iTime;
+  float hz = -0.08;
+  vec3 col;
+
+  if (uv.y > hz){
+    float h = (uv.y - hz)/(0.5 - hz);
+    col = mix(vec3(1.0, 0.42, 0.45), vec3(0.42, 0.12, 0.55), smoothstep(0.0, 0.45, h));
+    col = mix(col, vec3(0.06, 0.02, 0.16), smoothstep(0.35, 1.0, h));
+
+    // yıldızlar
+    vec2 g = uv*70.0; vec2 id = floor(g);
+    float s = hash(id);
+    if (s > 0.975){
+      float d = length(fract(g) - 0.5);
+      col += smoothstep(0.12, 0.0, d) * smoothstep(0.35, 0.9, h) * (0.6 + 0.4*sin(t*2.0 + s*90.0));
+    }
+
+    // güneş
+    vec2 sc = vec2(0.0, hz + 0.19);
+    float R = 0.24;
+    float d = length(uv - sc);
+    vec3 sunCol = mix(vec3(1.0, 0.92, 0.35), vec3(1.0, 0.25, 0.6), clamp((sc.y + R - uv.y)/(2.0*R), 0.0, 1.0));
+    float sun = smoothstep(R, R - 0.003, d);
+    if (uv.y < sc.y + 0.02){
+      float k = (sc.y + 0.02 - uv.y)/R;
+      float band = 0.5 + 0.5*sin(uv.y*95.0 + t*1.2);
+      sun *= step(k*0.85, band);
+    }
+    col += sunCol*0.45*exp(-max(d - R, 0.0)*7.0);
+    col = mix(col, sunCol, sun);
+
+    // dağlar
+    float x = uv.x;
+    float m = hz + 0.05 + 0.13*abs(sin(x*2.3 + 0.7))*noise1(x*3.0 + 2.0) + 0.04*noise1(x*11.0);
+    float mm = smoothstep(m + 0.002, m - 0.002, uv.y);
+    vec3 mcol = mix(vec3(0.10, 0.02, 0.18), vec3(0.28, 0.06, 0.35), smoothstep(hz, m, uv.y));
+    float rim = exp(-abs(uv.y - m)*120.0);
+    mcol += vec3(1.0, 0.3, 0.8)*rim*0.6;
+    col = mix(col, mcol, mm);
+  } else {
+    // zemin ızgarası
+    float depth = 0.35/(hz - uv.y + 0.002);
+    vec2 gp = vec2(uv.x*depth*1.4, depth + t*1.6);
+    vec2 w = fwidth(gp);
+    vec2 gd = abs(fract(gp) - 0.5);
+    vec2 line = 1.0 - smoothstep(vec2(0.0), w*1.6, 0.5 - gd);
+    float l = max(line.x, line.y);
+    float fade = exp(-depth*0.07);
+    col = mix(vec3(0.05, 0.01, 0.10), vec3(0.16, 0.02, 0.22), fade);
+    vec3 lc = mix(vec3(0.25, 0.85, 1.0), vec3(1.0, 0.2, 0.85), smoothstep(0.0, 0.5, fade));
+    col += lc * l * (0.35 + 0.9*fade);
+    col += vec3(1.0, 0.3, 0.7)*exp(-(hz - uv.y)*25.0)*0.5;
+  }
+
+  // ufuk parlaması
+  col += vec3(1.0, 0.35, 0.65)*exp(-abs(uv.y - hz)*55.0)*0.55;
+  // hafif tarama çizgisi + vinyet
+  col *= 0.96 + 0.04*sin(fc.y*3.14159);
+  vec2 q = fc/r;
+  col *= 1.0 - 0.4*pow(length(q - 0.5), 2.0);
+  o = vec4(col, 1.0);
+}
+</script>
+<script src="../_lib/shader.js"></script>
+<script>CD.run(document.getElementById('frag').textContent);</script>
+</body>
+</html>
