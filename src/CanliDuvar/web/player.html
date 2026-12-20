@@ -5,10 +5,11 @@
 <title>Canlı Duvar – video</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  video, canvas { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 </style>
 </head>
 <body>
+<canvas id="k" width="0" height="0"></canvas>
 <video id="v" autoplay muted loop playsinline disablepictureinpicture disableremoteplayback preload="auto"></video>
 <script>
   var cfg = window.__cdConfig || {};
@@ -22,6 +23,29 @@
     if (window.__cd) window.__cd.post({ type: 'error', msg: 'video oynatılamadı: ' + m });
   });
   v.src = q.get('src');
+
+  // Uzun duraklatmada (oyun, kapalı masaüstü) video tamamen bırakılır: çözücü ve ekran kartı belleği boşalır.
+  // Son kare tuvalde kalır, dönünce video hazır olana kadar o görünür, siyah yanıp sönme olmaz.
+  var k = document.getElementById('k'), src = v.src, at = -1;
+  k.style.objectFit = v.style.objectFit;
+  window.addEventListener('cd-release', function () {
+    if (at >= 0) return;
+    at = v.currentTime || 0;
+    if (v.readyState >= 2) {
+      var s = Math.min(1, 1920 / v.videoWidth);
+      k.width = Math.round(v.videoWidth * s); k.height = Math.round(v.videoHeight * s);
+      try { k.getContext('2d').drawImage(v, 0, 0, k.width, k.height); } catch (e) { }
+    }
+    v.removeAttribute('src'); v.load();
+  });
+  window.addEventListener('cd-resume', function () {
+    if (at < 0) return;
+    var t = at; at = -1;
+    v.addEventListener('loadedmetadata', function () { if (t > 0 && t < v.duration) v.currentTime = t; }, { once: true });
+    v.requestVideoFrameCallback(function () { k.width = k.height = 0; });
+    v.src = src;
+    v.play().catch(function () { });
+  });
   if (!(window.__cd && window.__cd.paused)) v.play().catch(function () { v.muted = true; v.play().catch(function () { }); });
 </script>
 </body>

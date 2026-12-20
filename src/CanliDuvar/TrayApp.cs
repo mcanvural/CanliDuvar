@@ -9,7 +9,7 @@ namespace CanliDuvar;
 
 internal sealed class TrayApp : ApplicationContext
 {
-    public const string Version = "1.2.0";
+    public const string Version = "1.3.0";
     private static readonly TimeSpan HideAfter = TimeSpan.FromSeconds(6);
 
     private readonly Settings _s = Settings.Load();
@@ -23,12 +23,15 @@ internal sealed class TrayApp : ApplicationContext
     private readonly SynchronizationContext _ui;
     private readonly Icon _iconPlay, _iconPause, _iconBig;
     private readonly string? _snapshotDir;
+    private readonly string? _benchFile;
     private readonly bool _firstRun;
     private readonly string[] _startArgs;
     private readonly HashSet<string> _previewTried = [];
     private readonly AudioService _audio = new();
     private DateTime _nextRotate = DateTime.MaxValue;
     private string? _phase;
+    private CancellationTokenSource? _optimizing;
+    private DateTime _optimizeAfter = DateTime.MinValue;
 
     private Task<CoreWebView2Environment>? _envTask;
     private CoreWebView2Environment? _env;
@@ -52,6 +55,8 @@ internal sealed class TrayApp : ApplicationContext
         _firstRun = !File.Exists(AppPaths.SettingsFile);
         int si = Array.IndexOf(args, "--snapshot");
         if (si >= 0 && si + 1 < args.Length) _snapshotDir = args[si + 1];
+        int bi = Array.IndexOf(args, "--bench");
+        if (bi >= 0 && bi + 1 < args.Length) _benchFile = args[bi + 1];
 
         _iconPlay = LoadIcon(SystemInformation.SmallIconSize);
         _iconBig = LoadIcon(new Size(32, 32));
@@ -87,7 +92,7 @@ internal sealed class TrayApp : ApplicationContext
     private async Task StartAsync(bool autostart)
     {
         Log.Write($"Başlıyor v{Version}. Kök: {AppPaths.Root}{(autostart ? " (otomatik başlatma)" : "")}");
-        if (_snapshotDir == null)
+        if (_snapshotDir == null && _benchFile == null)
         {
             try { Integration.Register(Version, createDesktopShortcut: _firstRun); }
             catch (Exception ex) { Log.Write("Kayıt hatası: " + ex.Message); }
@@ -99,6 +104,7 @@ internal sealed class TrayApp : ApplicationContext
         try { BuildMenu(); Log.Write($"Tepsi menüsü hazır: {_menu.Items.Count} öğe, {_lib.Count} duvar kâğıdı, açılışta başlat={Startup.IsEnabled}"); }
         catch (Exception ex) { Log.Write("Menü hatası: " + ex); }
         if (_snapshotDir != null) { await RunSnapshotsAsync(_snapshotDir); return; }
+        if (_benchFile != null) { await RunBenchAsync(_benchFile); return; }
         var dropped = _startArgs.Where(a => !a.StartsWith("--") && (File.Exists(a) || Directory.Exists(a))).ToArray();
         if (dropped.Length > 0) { AddPaths(dropped); return; }
         if (!autostart) ShowUi(); // elle açıldıysa pencere gelsin
@@ -231,7 +237,7 @@ internal sealed class TrayApp : ApplicationContext
         foreach (var v in _views)
             if (v.EnsureZOrder() && ++_zFixes % 20 == 1) Log.Write("Z-sırası düzeltildi");
 
-        if (_snapshotDir != null) return;
+        if (_snapshotDir != null || _benchFile != null) return;
 
         var states = _pm.Evaluate(_s, _views.Select(v => v.ScreenBounds).ToArray());
         var now = DateTime.Now;
@@ -256,6 +262,43 @@ internal sealed class TrayApp : ApplicationContext
         MaybeCapturePreview();
         UpdateAudio();
         RunSchedule();
+        MaybeOptimizeVideo();
+    }
+
+    // ================================================================ video hafifletme
+
+    private static Size LargestScreen() =>
+        Screen.AllScreens.Select(s => s.Bounds.Size).OrderByDescending(s => (long)s.Width * s.Height).First();
+
+    /// <summary>Oynatılacak adres: hafif kopya hazırsa o, değilse orijinal.</summary>
+    private string PlayUrl(WallItem item) =>
+        item.UrlFor(_s.OptimizeVideos ? VideoOptimizer.Ready(item, LargestScreen(), _s.FpsLimit) : null);
+
+    /// <summary>Tam ekran oyun/uygulama ya da sunum açık (öndeki pencere olması gerekmez).</summary>
+    private static bool GameRunning() =>
+        Native.SHQueryUserNotificationState(out var q) == 0 && (int)q is 2 or 3 or 4;
+
+    /// <summary>Seçili video ekrana göre büyükse arka planda hafif kopyasını üretir. Oyun varken yapmaz, oyun açılırsa bırakır.</summary>
+    private async void MaybeOptimizeVideo()
+    {
+        if (_optimizing != null)
+        {
+            if (GameRunning()) _optimizing.Cancel();
+            return;
+        }
+        if (!_s.OptimizeVideos || _current is not { Kind: WallKind.Video } item || DateTime.Now < _optimizeAfter) return;
+        _optimizeAfter = DateTime.Now.AddSeconds(5); // her tikte diske bakma
+        var screen = LargestScreen();
+        int fps = _s.FpsLimit;
+        if (!VideoOptimizer.Undecided(item, screen, fps) || GameRunning()) return;
+
+        using var cts = _optimizing = new CancellationTokenSource();
+        bool made;
+        try { made = await VideoOptimizer.CreateAsync(item, screen, fps, cts.Token); }
+        finally { _optimizing = null; }
+        if (_exiting || !made) { _optimizeAfter = DateTime.Now.AddSeconds(30); return; }
+        if (_current?.Id == item.Id) { NavigateCurrent(); PushState(); }
+        _win?.Toast($"“{item.Title}” ekranına göre hafifletildi.");
     }
 
     // ================================================================ müzik, otomatik değiştirme, gece/gündüz
@@ -400,8 +443,9 @@ internal sealed class TrayApp : ApplicationContext
         _webLogCount = 0;
         _playingSince = _lastState.Level == PauseLevel.None ? DateTime.Now : null;
         if (_current == null) { Log.Write("Kütüphane boş"); return; }
-        Log.Write($"Duvar kâğıdı: {_current.Title} -> {_current.Url}");
-        foreach (var v in _views) v.Navigate(_current.Url);
+        var url = PlayUrl(_current);
+        Log.Write($"Duvar kâğıdı: {_current.Title} -> {url}");
+        foreach (var v in _views) v.Navigate(url);
         _lastTip = "";
     }
 
@@ -499,6 +543,7 @@ internal sealed class TrayApp : ApplicationContext
             {
                 pauseOnFullscreen = _s.PauseOnFullscreen, pauseOnMaximized = _s.PauseOnMaximized, pauseOnBattery = _s.PauseOnBattery,
                 fpsLimit = _s.FpsLimit, quality = _s.Quality, videoFit = _s.VideoFit, videoAudio = _s.VideoAudio, videoVolume = _s.VideoVolume,
+                optimizeVideos = _s.OptimizeVideos,
                 dim = _s.Dim, speed = _s.Speed, mode = _s.Mode, rotateMinutes = _s.RotateMinutes, rotateShuffle = _s.RotateShuffle,
                 dayId = _s.DayId, nightId = _s.NightId, dayStart = _s.DayStart, nightStart = _s.NightStart,
                 idlePauseMinutes = _s.IdlePauseMinutes, hotkey = _s.Hotkey,
@@ -583,6 +628,7 @@ internal sealed class TrayApp : ApplicationContext
             case "videoFit": _s.VideoFit = v.GetString() is "contain" or "fill" ? v.GetString()! : "cover"; reload = true; break;
             case "videoAudio": _s.VideoAudio = v.GetBoolean(); reload = true; break;
             case "videoVolume": _s.VideoVolume = Math.Clamp(v.GetInt32(), 0, 100); reload = true; break;
+            case "optimizeVideos": _s.OptimizeVideos = v.GetBoolean(); _optimizeAfter = DateTime.MinValue; NavigateCurrent(); break;
             case "dim": _s.Dim = Math.Clamp(v.GetInt32(), 0, 80); reload = true; break;
             case "speed": _s.Speed = Math.Clamp(v.GetDouble(), 0.25, 3); reload = true; break;
             case "mode":
@@ -629,6 +675,7 @@ internal sealed class TrayApp : ApplicationContext
                 Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,
                     Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
             try { File.Delete(item.GeneratedPreview); } catch { }
+            VideoOptimizer.Forget(item);
             Log.Write("Silindi (geri dönüşüm kutusu): " + item.Title);
             _lib = Library.Scan();
             if (_current?.Id == item.Id)
@@ -833,6 +880,33 @@ internal sealed class TrayApp : ApplicationContext
         ExitThread();
     }
 
+    /// <summary>Ölçüm modu (--bench dosya): her duvar kâğıdını duraklatma kuralları olmadan 16 sn oynatır,
+    /// o an oynayanı dosyaya yazar. tools/olcum.ps1 bu sırada GPU kullanımını okur. Ayarlara dokunmaz.</summary>
+    private async Task RunBenchAsync(string file)
+    {
+        foreach (var item in Library.Scan())
+            if (_s.OptimizeVideos && VideoOptimizer.Undecided(item, LargestScreen(), _s.FpsLimit))
+                await VideoOptimizer.CreateAsync(item, LargestScreen(), _s.FpsLimit, CancellationToken.None);
+        foreach (var v in _views) v.SetLevel(PauseLevel.None);
+        foreach (var item in Library.Scan())
+        {
+            _s.Wallpaper = item.Id;
+            NavigateCurrent();
+            File.WriteAllText(file, item.Id);
+            await Task.Delay(16000);
+            if (item.Kind != WallKind.Video) continue;
+            foreach (var v in _views) v.SetLevel(PauseLevel.Hidden); // askıdayken kalan bellek
+            File.WriteAllText(file, "(askıda) " + item.Id);
+            await Task.Delay(14000);
+            File.WriteAllText(file, "-");
+            foreach (var v in _views) v.SetLevel(PauseLevel.None);
+            await Task.Delay(2000);
+            try { using var fs = File.Create(file + "." + item.PreviewKey + ".png"); await _views[0].CaptureAsync(fs); } catch { } // dönüş kontrolü
+        }
+        File.WriteAllText(file, "BITTI");
+        ExitThread();
+    }
+
     // ================================================================ ikonlar ve çıkış
 
     private static Icon LoadIcon(Size size)
@@ -862,6 +936,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_exiting) return;
         _exiting = true;
+        _optimizing?.Cancel();
         Log.Write("Çıkılıyor");
         _timer.Stop();
         SystemEvents.SessionSwitch -= OnSessionSwitch;

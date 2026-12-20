@@ -20,6 +20,8 @@ by itself when you are in a full-screen game or when a window covers the desktop
 - **Automatic pause:** full-screen game, desktop covered by a window, battery power, lock screen, display off, or idle PC.
 - **Rotation and day/night:** change wallpapers on a timer, or use one for day and one for night.
 - **Music-reactive wallpapers:** they follow whatever is playing on the PC.
+- **Lighter videos:** a video larger than your screen (4K on a 1080p monitor) gets a screen-sized copy, made once in the
+  background with the Windows video converter. The original file is not changed. This can be turned off.
 - **Appearance:** dimming, animation speed, FPS limit and render quality.
 - **Control:** tray menu, optional start with Windows, optional <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> shortcut.
 
@@ -64,6 +66,7 @@ window.__cd.onAudio(function (bands) { /* draw */ });
 The app places its own window between the desktop icons and the static wallpaper, and renders into it with WebView2.
 It uses no kernel driver, installs no keyboard or mouse hooks, and injects nothing into other programs. To decide when to
 pause, it reads the position and title of open windows. When the desktop stays covered, the web view is suspended.
+A suspended video also gives up its decoder and most of its graphics memory.
 
 This is a description of the design, not a guarantee about any particular anti-cheat system.
 
@@ -81,7 +84,7 @@ This is a description of the design, not a guarantee about any particular anti-c
 |---|---|
 | `src\CanliDuvar` | The app (C#, WinForms, WebView2) and its interface in `web\ui` |
 | `Wallpapers` | Included wallpapers. Anything you add here is ignored by git |
-| `tools` | Portable package script, icon generator, and the tool that rendered the lava lamp video |
+| `tools` | Portable package script, GPU/CPU measurement script, icon generator, and the tool that rendered the lava lamp video |
 
 ## License
 

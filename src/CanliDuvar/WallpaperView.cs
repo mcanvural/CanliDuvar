@@ -80,7 +80,7 @@ internal sealed class WallpaperView : IDisposable
                 Log.Write($"Sayfa yüklenemedi ({e.WebErrorStatus}): {_url}");
             if (Level != PauseLevel.None) Post("pause"); // yeni sayfa da duraklatılmış başlasın
             if (Level == PauseLevel.Hidden && !_disposed)   // gizliyken yüklendiyse tekrar dondur
-                try { await wv.TrySuspendAsync(); } catch { }
+                try { await ReleaseVideoAsync(); if (Level == PauseLevel.Hidden) await wv.TrySuspendAsync(); } catch { }
         };
         wv.ProcessFailed += (_, e) =>
         {
@@ -116,15 +116,19 @@ internal sealed class WallpaperView : IDisposable
         try { Web?.PostWebMessageAsJson(json); } catch { }
     }
 
+    private bool _loadOnWake; // gizliyken yükleme istendi: oyun sırasında iş yapma, masaüstü görününce yükle
+
     public void Navigate(string url)
     {
         _url = url;
+        if (Level == PauseLevel.Hidden) { _loadOnWake = true; return; }
         EnsureAwake();
         try { Web?.Navigate(url); } catch (Exception ex) { Log.Write("Navigate hatası: " + ex.Message); }
     }
 
     public void Reload()
     {
+        if (Level == PauseLevel.Hidden) { _loadOnWake = true; return; }
         EnsureAwake();
         try { Web?.Reload(); } catch { }
     }
@@ -153,6 +157,8 @@ internal sealed class WallpaperView : IDisposable
                     break;
                 case PauseLevel.Hidden:
                     Post("pause");
+                    await ReleaseVideoAsync();
+                    if (Level != PauseLevel.Hidden || _disposed || _ctl == null) return; // beklerken durum değişti
                     _ctl.IsVisible = false;
                     ShowWindow(_host.Handle, SW_HIDE); // altında Windows'un sabit duvar kâğıdı görünür
                     try { _ctl.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low; } catch { }
@@ -165,6 +171,13 @@ internal sealed class WallpaperView : IDisposable
         catch (Exception ex) { Log.Write("Duraklatma hatası: " + ex.Message); }
     }
 
+    /// <summary>Askıya almadan önce videonun çözücüsünü ve ekran kartı belleğini bıraktırır (player.html).</summary>
+    private Task ReleaseVideoAsync()
+    {
+        Post("release");
+        return Task.Delay(300);
+    }
+
     private void Wake()
     {
         if (_ctl == null) return;
@@ -173,6 +186,9 @@ internal sealed class WallpaperView : IDisposable
         try { if (_ctl.CoreWebView2.IsSuspended) _ctl.CoreWebView2.Resume(); } catch { }
         try { _ctl.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal; } catch { }
         _ctl.IsVisible = true;
+        if (!_loadOnWake || _url == null) return;
+        _loadOnWake = false;
+        try { _ctl.CoreWebView2.Navigate(_url); } catch (Exception ex) { Log.Write("Navigate hatası: " + ex.Message); }
     }
 
     public async Task<bool> CaptureAsync(Stream target)

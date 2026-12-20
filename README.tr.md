@@ -42,6 +42,10 @@ Dosyayı **pencerenin üstüne sürükleyip bırak** ya da Kütüphane'deki **Ek
 - **Bir pencere masaüstünü kapatınca:** Duvar kâğıdı zaten görünmediği için durur.
 - Bu iki kural Ayarlar'dan ayrı ayrı kapatılabilir. Pil ve boşta kalma seçenekleri de oradadır. Kilit ekranında ve
   monitör kapalıyken her zaman durur.
+- **Büyük videolar:** Ekranından büyük bir video (ör. 1080p monitörde 4K) seçince arka planda, bir kereliğine ekran
+  boyutunda bir kopyası çıkarılır ve o oynatılır. Orijinal dosya değişmez. Tam ekran oyun açıkken kopya çıkarılmaz.
+  Ayarlar > Performans'tan kapatılabilir.
+- **Ekran kartı belleği:** Askıya alınan video, çözücüsünü ve ekran kartı belleğinin çoğunu bırakır.
 - Animasyonlar varsayılan olarak 30 FPS ile sınırlıdır. Bütün süreçler "normalin altı" öncelikte çalışır.
 
 ## Nasıl çalışıyor

@@ -62,6 +62,15 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## Windows SDK projection (Microsoft.Windows.SDK.NET, WinRT.Runtime)
+
+https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref
+
+Copyright (c) Microsoft Corporation. All rights reserved. The .NET SDK adds
+these two libraries to the build so the app can use the Windows video converter.
+The package is covered by the Windows SDK license:
+https://aka.ms/WinSDKLicenseURL
+
 ## .NET runtime
 
 https://github.com/dotnet/runtime

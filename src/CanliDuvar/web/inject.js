@@ -109,6 +109,7 @@
       var d = e.data;
       if (d === 'pause') pauseAll();
       else if (d === 'resume') resumeAll();
+      else if (d === 'release') { if (paused) window.dispatchEvent(new Event('cd-release')); }
       else if (d && d.type === 'audio' && !paused) {
         for (var i = 0; i < audioCbs.length; i++) { try { audioCbs[i](d.data); } catch (x) { } }
         if (typeof window.livelyAudioListener === 'function') { try { window.livelyAudioListener(d.data); } catch (x) { } }

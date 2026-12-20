@@ -6,7 +6,7 @@
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#140b24}</style>
 </head>
 <body>
-<script id="frag" type="x-shader/x-fragment">
+<script id="alan" type="x-shader/x-fragment">
 // Yavaşça akan, katman katman bükülmüş renk alanı (çok hafif)
 float hash(vec2 p){ p = fract(p*vec2(127.1, 311.7)); p += dot(p, p+19.19); return fract(p.x*p.y); }
 float noise(vec2 p){
@@ -44,14 +44,22 @@ void mainImage(out vec4 o, in vec2 fc){
   col = mix(col, peach, smoothstep(0.6, 0.95, f*r.x*1.6)*0.8);
   col = mix(col, palette(f + t), 0.12);
   col *= 0.8 + 0.3*f;
-
+  o = vec4(sqrt(clamp(col*0.8, 0.0, 1.0)), 1.0);
+}
+</script>
+<script id="frag" type="x-shader/x-fragment">
+// Renk alanı (iChannel0, yarı çözünürlükte) + vinyet ve gren
+float hash(vec2 p){ p = fract(p*vec2(127.1, 311.7)); p += dot(p, p+19.19); return fract(p.x*p.y); }
+void mainImage(out vec4 o, in vec2 fc){
   vec2 p = fc/iResolution.xy;
+  vec3 col = texture(iChannel0, p).rgb;
+  col = col*col*1.25;
   col *= 1.0 - 0.3*length(p - 0.5);
   col += (hash(fc + fract(iTime)) - 0.5)*0.015; // bantlaşmayı önleyen hafif gren
   o = vec4(col, 1.0);
 }
 </script>
 <script src="../_lib/shader.js"></script>
-<script>CD.run(document.getElementById('frag').textContent, { timeOffset: 20 });</script>
+<script>CD.run(document.getElementById('frag').textContent, { timeOffset: 20, buffer: { src: document.getElementById('alan').textContent, scale: 0.5 } });</script>
 </body>
 </html>

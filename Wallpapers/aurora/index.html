@@ -6,8 +6,9 @@
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#02040b}</style>
 </head>
 <body>
-<script id="frag" type="x-shader/x-fragment">
-// Kutup ışıkları, yıldızlar ve dağ silüetleri
+<script id="satir" type="x-shader/x-fragment">
+// Gürültü sadece x'e bağlı: piksel başına değil, sütun başına bir kez hesaplanır.
+// satır 0-2: ışık katmanları (rg: eğri, b: ışınlar, a: titreşim), satır 3: dağlar (rg: uzak, ba: yakın)
 float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p);
@@ -21,19 +22,41 @@ float fbm(vec2 p){
   return v;
 }
 
-vec3 aurora(vec2 p, float t){
+vec2 pack(float v){ v = clamp(v, 0.0, 0.9999)*255.0; return vec2(floor(v)/255.0, fract(v)); }
+
+uniform vec4 boyut[1]; // x: en-boy oranı
+void mainImage(out vec4 o, in vec2 fc){
+  float px = (fc.x/iResolution.x - 0.5)*boyut[0].x, fi = floor(fc.y), t = iTime;
+  if (fi > 2.5) {
+    float m1 = 0.13 + 0.10*fbm(vec2(px*1.6 + 3.0, 1.0)) + 0.025*noise(vec2(px*9.0, 2.0));
+    float m2 = 0.05 + 0.09*fbm(vec2(px*1.1 - 5.0, 4.0)) + 0.02*noise(vec2(px*14.0, 6.0));
+    o = vec4(pack(m1), pack(m2));
+    return;
+  }
+  float x = px*(0.9 + fi*0.35) + fi*7.3;
+  float curve = 0.58 + fi*0.07
+              + 0.10*sin(x*1.1 + t*0.06*(1.0+fi*0.3) + fi*2.0)
+              + 0.12*(fbm(vec2(x*0.7, t*0.035 + fi*5.0)) - 0.5);
+  float rays = fbm(vec2(x*7.0 + t*0.05, t*0.12 + fi*3.0));
+  rays = 0.25 + 1.6*rays*rays;
+  float flick = 0.75 + 0.25*sin(t*0.4 + x*3.0 + fi);
+  o = vec4(pack(curve), rays*0.5, flick);
+}
+</script>
+<script id="frag" type="x-shader/x-fragment">
+// Kutup ışıkları, yıldızlar ve dağ silüetleri
+float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float unpack(vec2 v){ return v.x + v.y/255.0; }
+
+vec3 aurora(int cx, float y){
   vec3 col = vec3(0.0);
   for (int i = 0; i < 3; i++){
     float fi = float(i);
-    float x = p.x*(0.9 + fi*0.35) + fi*7.3;
-    float curve = 0.58 + fi*0.07
-                + 0.10*sin(x*1.1 + t*0.06*(1.0+fi*0.3) + fi*2.0)
-                + 0.12*(fbm(vec2(x*0.7, t*0.035 + fi*5.0)) - 0.5);
-    float d = p.y - curve;
+    vec4 s = texelFetch(iChannel0, ivec2(cx, i), 0);
+    float d = y - unpack(s.rg);
+    if (d < -0.015) continue;
     float base = smoothstep(-0.015, 0.012, d) * exp(-max(d, 0.0)*(4.5 + fi*2.0));
-    float rays = fbm(vec2(x*7.0 + t*0.05, t*0.12 + fi*3.0));
-    rays = 0.25 + 1.6*rays*rays;
-    float flick = 0.75 + 0.25*sin(t*0.4 + x*3.0 + fi);
+    float rays = s.b*2.0, flick = s.a;
     vec3 green = vec3(0.12, 1.0, 0.55);
     vec3 teal  = vec3(0.10, 0.65, 0.95);
     vec3 pink  = vec3(0.75, 0.30, 0.95);
@@ -64,16 +87,18 @@ void mainImage(out vec4 o, in vec2 fc){
 
   vec3 col = mix(vec3(0.035, 0.07, 0.16), vec3(0.005, 0.01, 0.035), pow(uv.y, 0.7));
   col += stars(p, t) * vec3(0.9, 0.95, 1.0) * smoothstep(0.25, 0.6, uv.y);
-  vec3 a = aurora(p, t);
+  int cx = int(fc.x);
+  vec3 a = aurora(cx, uv.y);
+  vec4 dag = texelFetch(iChannel0, ivec2(cx, 3), 0);
   col += a;
 
   // uzak dağlar
-  float m1 = 0.13 + 0.10*fbm(vec2(p.x*1.6 + 3.0, 1.0)) + 0.025*noise(vec2(p.x*9.0, 2.0));
+  float m1 = unpack(dag.rg);
   float e1 = smoothstep(m1+0.002, m1-0.002, uv.y);
   vec3 far = vec3(0.03, 0.06, 0.12) + a*0.10;
   col = mix(col, far, e1);
   // yakın dağlar
-  float m2 = 0.05 + 0.09*fbm(vec2(p.x*1.1 - 5.0, 4.0)) + 0.02*noise(vec2(p.x*14.0, 6.0));
+  float m2 = unpack(dag.ba);
   float e2 = smoothstep(m2+0.002, m2-0.002, uv.y);
   col = mix(col, vec3(0.005, 0.012, 0.025), e2);
   // ufukta hafif sis
@@ -86,6 +111,13 @@ void mainImage(out vec4 o, in vec2 fc){
 }
 </script>
 <script src="../_lib/shader.js"></script>
-<script>CD.run(document.getElementById('frag').textContent, { timeOffset: 40 });</script>
+<script>
+  var oran = new Float32Array(4);
+  CD.run(document.getElementById('frag').textContent, {
+    timeOffset: 40,
+    buffer: { src: document.getElementById('satir').textContent, height: 4 },
+    uniforms: { boyut: function (t, asp) { oran[0] = asp; return oran; } }
+  });
+</script>
 </body>
 </html>

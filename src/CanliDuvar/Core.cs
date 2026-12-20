@@ -61,6 +61,8 @@ internal sealed class Settings
     public int VideoVolume { get; set; } = 50;
     public string VideoFit { get; set; } = "cover"; // cover | contain | fill
 
+    public bool OptimizeVideos { get; set; } = true; // ekrandan büyük videoların hafif kopyasını kullan
+
     // Görünüm
     public int Dim { get; set; }              // 0..80 (%), ikonlar daha okunur olsun diye karartma
     public double Speed { get; set; } = 1.0;  // animasyon / video hızı
@@ -141,18 +143,16 @@ internal sealed record WallItem(string Id, string Title, WallKind Kind, string F
         }
     }
 
-    public string Url
+    /// <summary>Oynatma adresi. playPath: orijinal yerine oynatılacak dosya (hafif video kopyası).</summary>
+    public string UrlFor(string? playPath = null)
     {
-        get
+        string url = playPath != null ? ToWallUrl(playPath) : RawUrl;
+        return Kind switch
         {
-            string url = RawUrl;
-            return Kind switch
-            {
-                WallKind.Video => "https://app.local/player.html?src=" + Uri.EscapeDataString(url),
-                WallKind.Shader => "https://app.local/glsl.html?src=" + Uri.EscapeDataString(url),
-                _ => url,
-            };
-        }
+            WallKind.Video => "https://app.local/player.html?src=" + Uri.EscapeDataString(url),
+            WallKind.Shader => "https://app.local/glsl.html?src=" + Uri.EscapeDataString(url),
+            _ => url,
+        };
     }
 }
 

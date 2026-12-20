@@ -6,7 +6,8 @@
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#020a0c}</style>
 </head>
 <body>
-<script id="frag" type="x-shader/x-fragment">
+<script id="sabit" type="x-shader/x-fragment">
+// Sabit manzara (bir kez çizilir). rgb: renk (karekök), a: yıldız maskesi
 // Gece ormanı: çam silüetleri, sis, ay ışığı ve süzülen ateş böcekleri
 float hash(float n){ return fract(sin(n*12.9898)*43758.5453); }
 float hash2(vec2 p){ p = fract(p*vec2(321.7, 123.9)); p += dot(p, p+31.3); return fract(p.x*p.y); }
@@ -47,34 +48,47 @@ void mainImage(out vec4 o, in vec2 fc){
   col += vec3(0.25, 0.4, 0.4)*exp(-md*6.0)*0.6;
   // yıldızlar
   vec2 g = p*120.0; float s = hash2(floor(g));
-  if (s > 0.985) col += smoothstep(0.15, 0.0, length(fract(g) - 0.5))*0.5*(0.6 + 0.4*sin(t + s*50.0))*smoothstep(0.45, 0.8, uv.y);
+  float star = s > 0.985 ? smoothstep(0.15, 0.0, length(fract(g) - 0.5))*0.5*smoothstep(0.45, 0.8, uv.y) : 0.0;
 
   // ağaç katmanları (uzaktan yakına), aralarında sis
   float h1 = treeline(p.x + 0.0, 0.30, 0.22, 7.0, 1.0);
-  col = mix(col, vec3(0.04, 0.11, 0.13), smoothstep(h1 + 0.002, h1 - 0.002, uv.y));
+  float m1 = smoothstep(h1 + 0.002, h1 - 0.002, uv.y);
+  col = mix(col, vec3(0.04, 0.11, 0.13), m1);
   col += vec3(0.10, 0.20, 0.20)*exp(-abs(uv.y - 0.30)*12.0)*0.25;
   float h2 = treeline(p.x + 3.7, 0.18, 0.28, 5.0, 2.0);
-  col = mix(col, vec3(0.02, 0.06, 0.07), smoothstep(h2 + 0.002, h2 - 0.002, uv.y));
+  float m2 = smoothstep(h2 + 0.002, h2 - 0.002, uv.y);
+  col = mix(col, vec3(0.02, 0.06, 0.07), m2);
   col += vec3(0.08, 0.16, 0.16)*exp(-abs(uv.y - 0.18)*10.0)*0.22;
   float h3 = treeline(p.x + 9.1, 0.04, 0.40, 3.2, 3.0);
-  col = mix(col, vec3(0.005, 0.015, 0.018), smoothstep(h3 + 0.002, h3 - 0.002, uv.y));
+  float m3 = smoothstep(h3 + 0.002, h3 - 0.002, uv.y);
+  col = mix(col, vec3(0.005, 0.015, 0.018), m3);
+  star *= (1.0 - m1)*(1.0 - m2)*(1.0 - m3);
+  o = vec4(sqrt(col), star);
+}
+</script>
+<script id="frag" type="x-shader/x-fragment">
+uniform vec4 bocek[36]; // xy: konum, z: boyut karesi, w: parlaklık (kare başına CPU'da hesaplanır)
+float hash2(vec2 p){ p = fract(p*vec2(321.7, 123.9)); p += dot(p, p+31.3); return fract(p.x*p.y); }
+
+void mainImage(out vec4 o, in vec2 fc){
+  vec2 uv = fc/iResolution.xy;
+  vec2 p = vec2(uv.x*iResolution.x/iResolution.y, uv.y);
+  vec4 bg = texture(iChannel0, uv);
+  vec3 col = bg.rgb*bg.rgb;
+  if (bg.a > 0.0) col += bg.a*(0.6 + 0.4*sin(iTime + hash2(floor(p*120.0))*50.0));
 
   // ateş böcekleri
-  vec3 glow = vec3(0.0);
-  for (int i = 0; i < 36; i++){
-    float fi = float(i);
-    float sp = 0.15 + 0.25*hash(fi*7.1);
-    vec2 base = vec2(hash(fi*1.3)*asp, 0.06 + 0.5*hash(fi*2.9));
-    vec2 pos = base + vec2(sin(t*sp + fi*4.0)*0.12 + sin(t*sp*0.37 + fi)*0.2,
-                           sin(t*sp*0.8 + fi*2.3)*0.06);
-    pos.x = mod(pos.x, asp);
-    float pulse = pow(0.5 + 0.5*sin(t*(0.8 + hash(fi*5.3)*1.5) + fi*10.0), 3.0);
-    float d = length(p - pos);
-    float size = 0.0025 + 0.0025*hash(fi*9.7);
-    float b = (size*size)/(d*d + size*size*0.3)*0.6 + exp(-d*90.0)*0.15;
-    glow += vec3(1.0, 0.85, 0.35)*b*pulse;
+  if (uv.y < 0.85) {
+    float glow = 0.0;
+    for (int i = 0; i < 36; i++){
+      vec2 v = p - bocek[i].xy;
+      float d2 = dot(v, v), s2 = bocek[i].z;
+      float b = s2/(d2 + s2*0.3)*0.6;
+      if (d2 < 0.004) b += exp(-sqrt(d2)*90.0)*0.15;
+      glow += b*bocek[i].w;
+    }
+    col += vec3(1.0, 0.85, 0.35)*glow;
   }
-  col += glow;
 
   col = 1.0 - exp(-col*1.5);
   col *= 1.0 - 0.35*length(uv - 0.5);
@@ -82,6 +96,26 @@ void mainImage(out vec4 o, in vec2 fc){
 }
 </script>
 <script src="../_lib/shader.js"></script>
-<script>CD.run(document.getElementById('frag').textContent, { timeOffset: 30 });</script>
+<script>
+  function hash(n) { var x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
+  var B = new Float32Array(36 * 4);
+  CD.run(document.getElementById('frag').textContent, {
+    timeOffset: 30,
+    buffer: { src: document.getElementById('sabit').textContent, once: true },
+    uniforms: {
+      bocek: function (t, asp) {
+        for (var i = 0; i < 36; i++) {
+          var sp = 0.15 + 0.25 * hash(i * 7.1), size = 0.0025 + 0.0025 * hash(i * 9.7);
+          var x = hash(i * 1.3) * asp + Math.sin(t * sp + i * 4) * 0.12 + Math.sin(t * sp * 0.37 + i) * 0.2;
+          B[i * 4] = x - asp * Math.floor(x / asp);
+          B[i * 4 + 1] = 0.06 + 0.5 * hash(i * 2.9) + Math.sin(t * sp * 0.8 + i * 2.3) * 0.06;
+          B[i * 4 + 2] = size * size;
+          B[i * 4 + 3] = Math.pow(0.5 + 0.5 * Math.sin(t * (0.8 + hash(i * 5.3) * 1.5) + i * 10), 3);
+        }
+        return B;
+      }
+    }
+  });
+</script>
 </body>
 </html>
