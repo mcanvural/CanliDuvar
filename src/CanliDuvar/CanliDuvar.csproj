@@ -17,6 +17,8 @@
     <Product>Canlı Duvar</Product>
     <AssemblyTitle>Canlı Duvar</AssemblyTitle>
     <Version>1.3.0</Version>
+    <!-- Derlenen dosyaya bilgisayardaki klasör yolu (kullanıcı adı) gömülmesin -->
+    <PathMap>$(MSBuildProjectDirectory)=/CanliDuvar</PathMap>
     <Company>Canlı Duvar</Company>
     <Description>Canlı Duvar – canlı duvar kâğıdı</Description>
     <Copyright>Copyright (c) 2026 Canlı Duvar contributors (MIT)</Copyright>

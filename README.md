@@ -29,7 +29,15 @@ by itself when you are in a full-screen game or when a window covers the desktop
 
 - Windows 11, 64-bit
 - [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (normally already part of Windows 11)
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build from source
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), only to build from source
+
+## Download
+
+1. Download `CanliDuvar-<version>-win-x64.zip` from [Releases](https://github.com/mcanvural/CanliDuvar/releases).
+2. Extract it to a folder you want to keep, for example inside Documents.
+3. Run `app\CanliDuvar.exe`. The zip includes .NET, so there is nothing else to install.
+
+The app is not code-signed, so Windows SmartScreen may show a warning the first time you open it.
 
 ## Build and run
 
@@ -41,7 +49,6 @@ dotnet publish src\CanliDuvar -c Release -o app
 ```
 
 To make a portable zip that does not need .NET installed, run `tools\paket.ps1`. The zip is written to `dist\`.
-The app is not code-signed, so Windows SmartScreen may show a warning the first time you open it.
 
 On first launch the app adds Start menu and desktop shortcuts and an entry under **Settings > Apps**, all for the
 current user. It does not ask for administrator rights.

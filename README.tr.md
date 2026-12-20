@@ -7,6 +7,14 @@ arkasında oynatır. Tam ekran oyundayken ya da bir pencere masaüstünü kapat�
 
 > **Beta.** Şimdiye kadar tek bir bilgisayarda denendi (Windows 11, tek 1080p monitör). Arayüz sadece Türkçe.
 
+## İndirme
+
+1. [Releases](https://github.com/mcanvural/CanliDuvar/releases) sayfasından `CanliDuvar-<sürüm>-win-x64.zip` dosyasını indir.
+2. Kalıcı bir klasöre çıkar, örneğin Belgeler'in içine.
+3. `app\CanliDuvar.exe` dosyasını çalıştır. .NET zip'in içinde, ayrıca kurman gerekmez.
+
+Uygulama imzalı olmadığı için Windows SmartScreen ilk açılışta uyarabilir.
+
 ## Başlatma
 
 - Masaüstündeki ya da Başlat menüsündeki **Canlı Duvar** kısayoluna tıkla. Ana pencere açılır:
@@ -74,8 +82,7 @@ dotnet publish src\CanliDuvar -c Release -o app
 .\app\CanliDuvar.exe
 ```
 
-.NET kurulumu gerektirmeyen taşınabilir zip için `tools\paket.ps1` çalıştır, zip `dist\` klasörüne yazılır. Uygulama
-imzalı olmadığı için Windows SmartScreen ilk açılışta uyarabilir.
+.NET kurulumu gerektirmeyen taşınabilir zip için `tools\paket.ps1` çalıştır, zip `dist\` klasörüne yazılır.
 
 ## Kaldırma
 
